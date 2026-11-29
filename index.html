@@ -62,12 +62,12 @@
   const ctx = canvas.getContext('2d');
   const wrap = document.getElementById('wheelWrap');
   const hub = document.getElementById('spinHub');
-  const values = ['20','500','1,000','20','500','1,000','20','500','1,000','20','500','1,000'];
+  const values = ['20','500','1,000','1','20','500','1,000','20','1','500','1,000','20'];
   const colors = ['#c51e2d','#f3c94e','#f5f2e9','#a91525','#f3c94e','#f5f2e9',
                   '#c51e2d','#f3c94e','#f5f2e9','#a91525','#f3c94e','#f5f2e9'];
   const n = values.length;
   const arc = Math.PI * 2 / n;
-  const targetIndex = 0; // First slice is 20; final pointer is aligned to its center.
+  const targetIndexes = values.map((value, index) => (value === '20' || value === '1') ? index : -1).filter(index => index !== -1);
   let rotation = 0;
   let spinning = false;
 
@@ -118,6 +118,7 @@
     wrap.classList.add('spinning');
     const startRotation = rotation;
     // Pointer is at 12 o'clock. Aim the center of the 20 slice at that exact position.
+    const targetIndex = targetIndexes[Math.floor(Math.random() * targetIndexes.length)];
     const desiredBase = -(targetIndex * arc + arc/2);
     const currentMod = ((startRotation % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
     const desiredMod = ((desiredBase % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
