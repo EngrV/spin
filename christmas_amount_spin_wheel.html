@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Christmas Amount Spin Wheel</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin:0; min-height:100%; background:#10131b; color:#fff; font-family:Arial, sans-serif; }
+  body { display:flex; align-items:center; justify-content:center; padding:18px; }
+  .stage { width:min(94vw, 760px); text-align:center; }
+  .wheel-wrap {
+    position:relative; width:min(88vw, 680px); aspect-ratio:1; margin:auto;
+    filter: drop-shadow(0 16px 26px rgba(0,0,0,.5));
+    user-select:none; touch-action:manipulation;
+  }
+  canvas { width:100%; height:100%; display:block; border-radius:50%; }
+  .pointer {
+    position:absolute; z-index:3; top:-5px; left:50%; transform:translateX(-50%);
+    width:0; height:0; border-left:25px solid transparent; border-right:25px solid transparent;
+    border-top:0; border-bottom:55px solid #fff;
+    filter:drop-shadow(0 4px 3px rgba(0,0,0,.6));
+  }
+  .pointer:after {
+    content:""; position:absolute; left:-13px; top:7px; width:0; height:0;
+    border-left:13px solid transparent; border-right:13px solid transparent;
+    border-bottom:0; border-top:29px solid #e53935;
+  }
+  .hub {
+    position:absolute; z-index:2; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:17%; aspect-ratio:1; border-radius:50%; border:8px solid #f5d36b;
+    background:radial-gradient(circle at 35% 30%,#fff 0 8%,#f8f8f8 9% 20%,#b51e2b 21% 62%,#650d18 63% 100%);
+    box-shadow:0 4px 12px #0009, inset 0 2px 7px #fff8;
+    cursor:pointer;
+  }
+  .hub:after {
+    content:""; position:absolute; inset:25%; border-radius:50%;
+    border:4px solid #ffe7a1; background:linear-gradient(145deg,#fff,#d8d8d8);
+  }
+  .hint { margin-top:18px; color:#aeb6c8; font-size:13px; letter-spacing:.4px; }
+  .wheel-wrap.spinning { cursor:progress; }
+  @media (max-width:480px) {
+    body { padding:12px; }
+    .pointer { border-left-width:19px; border-right-width:19px; border-bottom-width:43px; }
+    .pointer:after { left:-10px; border-left-width:10px; border-right-width:10px; border-top-width:23px; }
+    .hub { border-width:5px; }
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="wheel-wrap" id="wheelWrap" title="Tap the center to spin">
+    <div class="pointer"></div>
+    <canvas id="wheel" width="1000" height="1000"></canvas>
+    <div class="hub" id="spinHub" aria-label="Spin"></div>
+  </div>
+  <div class="hint">TAP THE CENTER TO SPIN</div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('wheel');
+  const ctx = canvas.getContext('2d');
+  const wrap = document.getElementById('wheelWrap');
+  const hub = document.getElementById('spinHub');
+  const values = ['20','500','1,000','20','500','1,000','20','500','1,000','20','500','1,000'];
+  const colors = ['#c51e2d','#f3c94e','#f5f2e9','#a91525','#f3c94e','#f5f2e9',
+                  '#c51e2d','#f3c94e','#f5f2e9','#a91525','#f3c94e','#f5f2e9'];
+  const n = values.length;
+  const arc = Math.PI * 2 / n;
+  const targetIndex = 0; // First slice is 20; final pointer is aligned to its center.
+  let rotation = 0;
+  let spinning = false;
+
+  function draw() {
+    const cx = 500, cy = 500, r = 475;
+    ctx.clearRect(0,0,1000,1000);
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(rotation);
+    for (let i=0;i<n;i++) {
+      const start = -Math.PI/2 + i*arc;
+      const end = start + arc;
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.arc(0,0,r,start,end);
+      ctx.closePath();
+      ctx.fillStyle = colors[i];
+      ctx.fill();
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = '#fff4d6';
+      ctx.stroke();
+
+      ctx.save();
+      ctx.rotate(start + arc/2);
+      ctx.translate(r*0.70,0);
+      ctx.rotate(Math.PI/2);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 67px Georgia, serif';
+      ctx.lineWidth = 9;
+      ctx.strokeStyle = 'rgba(0,0,0,.55)';
+      ctx.strokeText(values[i],0,0);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(values[i],0,0);
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.arc(0,0,r,0,Math.PI*2);
+    ctx.lineWidth=24; ctx.strokeStyle='#f5d36b'; ctx.stroke();
+    ctx.restore();
+  }
+
+  function easeOutQuint(t) { return 1 - Math.pow(1-t,5); }
+
+  function spin() {
+    if (spinning) return;
+    spinning = true;
+    wrap.classList.add('spinning');
+    const startRotation = rotation;
+    // Pointer is at 12 o'clock. Aim the center of the 20 slice at that exact position.
+    const desiredBase = -(targetIndex * arc + arc/2);
+    const currentMod = ((startRotation % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+    const desiredMod = ((desiredBase % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+    let delta = (desiredMod - currentMod + Math.PI*2) % (Math.PI*2);
+    const turns = 6 + Math.floor(Math.random()*3);
+    const totalDelta = turns*Math.PI*2 + delta;
+    const duration = 4800;
+    const startTime = performance.now();
+
+    function frame(now) {
+      const t = Math.min(1,(now-startTime)/duration);
+      rotation = startRotation + totalDelta*easeOutQuint(t);
+      draw();
+      if (t < 1) requestAnimationFrame(frame);
+      else {
+        rotation = desiredBase + Math.round((startRotation + totalDelta - desiredBase)/(Math.PI*2))*Math.PI*2;
+        draw();
+        spinning = false;
+        wrap.classList.remove('spinning');
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  hub.addEventListener('click', spin);
+  canvas.addEventListener('click', spin);
+  draw();
+})();
+</script>
+</body>
+</html>
